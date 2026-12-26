@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="utf-8" />
+    <title>VR-плеєр: перевірка</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="VR-плеєр" />
+    <meta name="theme-color" content="#0b0d10" />
+    <meta name="referrer" content="no-referrer" />
+    <!-- Медіа й дані не залишають телефон: з'єднання дозволені лише зі своїм сайтом -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; media-src 'self' blob:; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; connect-src 'self' blob:; form-action 'none'; base-uri 'none'" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./icon.png" />
+    <link rel="icon" href="./icon.png" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <main id="setup">
+      <h1>VR-плеєр <small>етап 0: перевірка</small></h1>
+
+      <section>
+        <h2>1. Файли з флешки</h2>
+        <div class="row">
+          <label class="button">Вибрати папку<input id="pick-folder" type="file" webkitdirectory multiple /></label>
+          <label class="button secondary">Вибрати файли<input id="pick-files" type="file" multiple /></label>
+        </div>
+        <p id="pick-result" class="note">Ще нічого не вибрано.</p>
+        <ul id="files"></ul>
+      </section>
+
+      <section>
+        <h2>2. Перегляд</h2>
+        <div class="row">
+          <button id="start">Старт</button>
+          <button id="autotest" class="secondary">Автотест усіх відео</button>
+        </div>
+        <p class="note">Автотест грає кожне відео 8 секунд, перемотує на 90% і записує результати у звіт.</p>
+      </section>
+
+      <section>
+        <h2>3. Чи копіює iOS файли</h2>
+        <p class="note">Вибери у списку великий файл. Натисни першу кнопку, від'єднай флешку, натисни другу.</p>
+        <div class="row">
+          <button id="read-plugged" class="secondary">Прочитати з флешкою</button>
+          <button id="read-unplugged" class="secondary">Прочитати без флешки</button>
+        </div>
+        <p id="read-result" class="note"></p>
+      </section>
+
+      <section>
+        <h2>4. Звіт</h2>
+        <div class="row"><button id="copy">Скопіювати звіт</button></div>
+        <p id="copy-result" class="note">У звіті немає назв файлів, лише номери, розміри й типи.</p>
+        <pre id="report"></pre>
+      </section>
+    </main>
+
+    <div id="viewer" hidden>
+      <canvas id="canvas"></canvas>
+      <div id="message" hidden></div>
+      <div id="rotate">Поверни телефон</div>
+      <div id="hud">
+        <div class="row">
+          <button id="v-exit">До списку</button>
+          <button id="v-play">Пауза</button>
+          <button id="v-back">−10 с</button>
+          <button id="v-fwd">+10 с</button>
+          <button id="v-next">Далі</button>
+          <button id="v-layout">Формат</button>
+          <button id="v-center">Центр</button>
+        </div>
+        <pre id="stats"></pre>
+      </div>
+      <button id="v-hud">Сховати панель</button>
+    </div>
+    <video id="video" playsinline webkit-playsinline preload="auto"></video>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

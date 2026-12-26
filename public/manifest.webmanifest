@@ -1,0 +1,12 @@
+{
+  "name": "VR-плеєр",
+  "short_name": "VR-плеєр",
+  "lang": "uk",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#0b0d10",
+  "theme_color": "#0b0d10",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png" }]
+}
