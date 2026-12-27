@@ -2,25 +2,82 @@
 import { Euler, Quaternion, Vector3 } from 'three';
 
 export type Eye = 'left' | 'right';
-export type Layout = 'full-sbs' | 'half-sbs' | 'mono';
+export type Projection = 'flat' | 'vr180' | 'vr360';
+export type Stereo = 'mono' | 'sbs' | 'half-sbs' | 'tb' | 'half-tb';
+export interface Format { projection: Projection; stereo: Stereo; swap: boolean }
 
-/** Частина текстури для ока: зсув і масштаб по U. */
-export function eyeU(layout: Layout, eye: Eye): { offset: number; scale: number } {
-  if (layout === 'mono') return { offset: 0, scale: 1 };
-  return { offset: eye === 'left' ? 0 : 0.5, scale: 0.5 };
+const isSbs = (s: Stereo) => s === 'sbs' || s === 'half-sbs';
+const isTb = (s: Stereo) => s === 'tb' || s === 'half-tb';
+
+/** Частина текстури для ока. V росте знизу вгору, у Top-Bottom ліве око зверху. */
+export function eyeRect({ stereo, swap }: Format, eye: Eye): { u: number; v: number; su: number; sv: number } {
+  const first = (eye === 'left') !== swap;
+  if (isSbs(stereo)) return { u: first ? 0 : 0.5, v: 0, su: 0.5, sv: 1 };
+  if (isTb(stereo)) return { u: 0, v: first ? 0.5 : 0, su: 1, sv: 0.5 };
+  return { u: 0, v: 0, su: 1, sv: 1 };
 }
 
-/** Правильні пропорції екрана для одного ока. */
-export function screenAspect(layout: Layout, width: number, height: number): number {
-  return layout === 'full-sbs' ? width / 2 / height : width / height;
+/** Правильні пропорції плаского екрана для одного ока. */
+export function screenAspect(stereo: Stereo, width: number, height: number): number {
+  if (stereo === 'sbs') return width / 2 / height;
+  if (stereo === 'tb') return width / (height / 2);
+  return width / height;
 }
 
-/** Попередній здогад для етапу 0. Повне розпізнавання форматів буде в етапі 1.
- *  Суфікси: nunif, iw3/utils.py (FULL_SBS_SUFFIX, HALF_SBS_SUFFIX). */
-export function guessLayout(name: string, width: number, height: number): Layout {
-  if (/_LRF|_Full_SBS|_180x180_LR/i.test(name)) return 'full-sbs';
-  if (/_LR/i.test(name)) return 'half-sbs';
-  return width / height > 1.9 ? 'full-sbs' : 'mono';
+/** Точка рівнопрямокутної проєкції: (0.5, 0.5) прямо перед глядачем (-Z), u росте праворуч, v вгору. */
+export function spherePoint(u: number, v: number, projection: Projection): [number, number, number] {
+  const lon = (u - 0.5) * (projection === 'vr180' ? Math.PI : 2 * Math.PI);
+  const lat = (v - 0.5) * Math.PI;
+  return [Math.sin(lon) * Math.cos(lat), Math.sin(lat), -Math.cos(lon) * Math.cos(lat)];
+}
+
+/** На сфері Full і Half нічим не відрізняються: пропорції задає сама проєкція. */
+export function normalizeFormat(f: Format): Format {
+  if (f.projection === 'flat') return f;
+  return { ...f, stereo: isSbs(f.stereo) ? 'sbs' : isTb(f.stereo) ? 'tb' : 'mono' };
+}
+
+// Суфікси nunif: iw3/utils.py та iw3/player/stereo_detector.py. Довші перевіряються першими.
+const SUFFIXES: [string, Projection, Stereo, boolean?][] = ([
+  ['_180x180_LR', 'vr180', 'sbs'], ['_LR_180', 'vr180', 'sbs'], ['VR180', 'vr180', 'sbs'],
+  ['_Full_SBS', 'flat', 'sbs'], ['_fullsbs', 'flat', 'sbs'], ['_LRF', 'flat', 'sbs'], ['_SBS', 'flat', 'sbs'],
+  ['_3DHF', 'flat', 'sbs'], ['_3DPHF', 'flat', 'sbs'], ['_RLF', 'flat', 'sbs', true],
+  ['_LR', 'flat', 'half-sbs'], ['_3DH', 'flat', 'half-sbs'], ['_3DPH', 'flat', 'half-sbs'],
+  ['_Full_TB', 'flat', 'tb'], ['_fulltb', 'flat', 'tb'], ['_TBF', 'flat', 'tb'], ['_3DVF', 'flat', 'tb'], ['_3DPVF', 'flat', 'tb'],
+  ['_TB', 'flat', 'half-tb'], ['_3DV', 'flat', 'half-tb'], ['_3DPV', 'flat', 'half-tb'],
+] as [string, Projection, Stereo, boolean?][]).sort((a, b) => b[0].length - a[0].length);
+
+const near = (a: number, b: number) => Math.abs(a / b - 1) < 0.03;
+
+/** Спершу назва, потім пропорції. sure = false означає здогад, який варто показати користувачеві. */
+export function detectFormat(name: string, width: number, height: number): Format & { sure: boolean } {
+  const aspect = width / height;
+  const match = SUFFIXES.find(([s]) => new RegExp(`${s}(?![a-z0-9])`, 'i').test(name));
+  let projection: Projection = match?.[1] ?? 'flat';
+  let stereo: Stereo = match?.[2] ?? 'mono';
+  const swap = match?.[3] ?? false;
+
+  // «180» і «360» у назві важать лише разом із пропорціями: це може бути рік, номер або «360p».
+  const angle = /(?<![0-9])(180|360)(?![0-9p])/i.exec(name)?.[1];
+  if (projection === 'flat' && angle && [1, 2, 4].some((a) => near(aspect, a))) {
+    projection = angle === '180' ? 'vr180' : 'vr360';
+    if (!match) stereo = projection === 'vr180' ? 'sbs' : near(aspect, 1) ? 'tb' : near(aspect, 4) ? 'sbs' : 'mono';
+    return { ...normalizeFormat({ projection, stereo, swap }), sure: Boolean(match) };
+  }
+  if (match) return { ...normalizeFormat({ projection, stereo, swap }), sure: true };
+
+  // 2:1 буває і VR180 SBS, і VR360 без стерео; великий квадрат найчастіше VR360 Top-Bottom.
+  if (near(aspect, 2) && width >= 2800) return { projection: 'vr180', stereo: 'sbs', swap, sure: false };
+  if (near(aspect, 1) && width >= 2800) return { projection: 'vr360', stereo: 'tb', swap, sure: false };
+  if (aspect > 2.6) return { projection: 'flat', stereo: 'sbs', swap, sure: false };
+  return { projection: 'flat', stereo: 'mono', swap, sure: true };
+}
+
+export function formatTime(seconds: number): string {
+  const t = Math.max(0, Math.floor(seconds || 0));
+  const two = (n: number) => String(n).padStart(2, '0');
+  const h = Math.floor(t / 3600);
+  return `${h ? `${h}:` : ''}${h ? two(Math.floor(t / 60) % 60) : Math.floor(t / 60)}:${two(t % 60)}`;
 }
 
 export type MediaKind = 'video' | 'photo' | 'other';

@@ -21,6 +21,11 @@
     <main id="setup">
       <h1>VR-плеєр <small>етап 0: перевірка</small></h1>
 
+      <section id="install" hidden>
+        <h2>Щоб прибрати панель Safari</h2>
+        <p class="note">Натисни «Поділитися», потім «На початковий екран», залиш увімкненим «Відкривати як вебзастосунок» і запускай плеєр з іконки. У вкладці Safari адресу й вкладки сховати не завжди можна.</p>
+      </section>
+
       <section>
         <h2>1. Файли з флешки</h2>
         <div class="row">
@@ -65,16 +70,31 @@
       <div id="hud">
         <div class="row">
           <button id="v-exit">До списку</button>
-          <button id="v-play">Пауза</button>
-          <button id="v-back">−10 с</button>
-          <button id="v-fwd">+10 с</button>
-          <button id="v-next">Далі</button>
-          <button id="v-layout">Формат</button>
           <button id="v-center">Центр</button>
+          <button id="v-format" aria-expanded="false">Формат</button>
+          <button id="v-data" aria-pressed="false">Показники</button>
         </div>
-        <pre id="stats"></pre>
+        <pre id="stats" hidden></pre>
+        <div id="format-panel" hidden>
+          <div class="row" id="f-projection">
+            <button data-value="flat">Екран</button><button data-value="vr180">VR180</button><button data-value="vr360">VR360</button>
+          </div>
+          <div class="row" id="f-stereo">
+            <button data-value="mono">Без 3D</button><button data-value="sbs">SBS</button><button data-value="half-sbs">Half SBS</button><button data-value="tb">Top-Bottom</button><button data-value="half-tb">Half TB</button>
+          </div>
+          <div class="row"><button id="f-swap" aria-pressed="false">Поміняти очі</button></div>
+        </div>
+        <div id="transport">
+          <div class="row">
+            <button id="v-prev">Попереднє відео</button>
+            <button id="v-back">−10 с</button>
+            <button id="v-play">Пауза</button>
+            <button id="v-fwd">+10 с</button>
+            <button id="v-next">Наступне відео</button>
+          </div>
+          <div id="seek-row"><span id="time">0:00</span><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Місце у відео" /><span id="duration">0:00</span></div>
+        </div>
       </div>
-      <button id="v-hud">Сховати панель</button>
     </div>
     <video id="video" playsinline webkit-playsinline preload="auto"></video>
     <script type="module" src="/src/main.ts"></script>

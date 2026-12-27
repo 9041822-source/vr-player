@@ -36,6 +36,7 @@ button, .button {
 }
 .secondary, #viewer button { background: var(--panel); color: var(--text); border-color: var(--line); }
 button:focus-visible, .button:focus-within { outline: 3px solid #fff; outline-offset: 2px; }
+button:active, .button:active { filter: brightness(1.5); }
 button:disabled { opacity: 0.45; }
 label.button { position: relative; overflow: hidden; }
 label.button input { position: absolute; inset: 0; opacity: 0; font-size: 0; }
@@ -60,17 +61,26 @@ pre { font: 13px/1.45 ui-monospace, Menlo, Consolas, monospace; white-space: pre
 
 #viewer { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: #000; touch-action: none; user-select: none; -webkit-user-select: none; }
 #canvas { display: block; width: 100%; height: 100%; }
-#hud { position: absolute; top: calc(env(safe-area-inset-top) + 8px); left: calc(env(safe-area-inset-left) + 8px); right: calc(env(safe-area-inset-right) + 8px); }
-#viewer button { min-height: 38px; padding: 6px 12px; font-size: 14px; }
+#hud { position: absolute; top: calc(env(safe-area-inset-top) + 8px); left: calc(env(safe-area-inset-left) + 8px); right: calc(env(safe-area-inset-right) + 8px); bottom: calc(env(safe-area-inset-bottom) + 8px); pointer-events: none; }
+#hud button, #hud input { pointer-events: auto; }
+#format-panel { display: grid; gap: 8px; margin-top: 8px; }
+#transport { position: absolute; left: 0; right: 0; bottom: 0; }
+#transport .row { justify-content: center; }
+#seek-row { display: flex; align-items: center; gap: 12px; margin-top: 8px; padding: 0 12px; background: rgb(0 0 0 / 0.72); border-radius: 10px; font-size: 14px; font-variant-numeric: tabular-nums; }
+#seek { flex: 1; min-width: 0; height: 44px; margin: 0; accent-color: var(--accent); touch-action: none; }
+/* У вкладці Safari 100vh більше за видиму частину, і низ картинки обрізався */
+@media (display-mode: browser) { #viewer { height: 100dvh; } }
+#viewer button { min-height: 42px; padding: 6px 12px; font-size: 14px; }
+#viewer button[aria-pressed='true'], #viewer button[aria-expanded='true'] { border-color: var(--accent); color: var(--accent); }
 #stats { display: inline-block; margin-top: 8px; padding: 8px 10px; background: rgb(0 0 0 / 0.72); border-radius: 8px; font-size: 12px; pointer-events: none; }
-#v-hud { position: absolute; right: calc(env(safe-area-inset-right) + 8px); bottom: calc(env(safe-area-inset-bottom) + 8px); opacity: 0.75; }
-#message { position: absolute; left: 50%; bottom: 20%; transform: translateX(-50%); max-width: 80%; padding: 12px 18px; background: #45160f; border-radius: 10px; text-align: center; }
+#message { position: absolute; left: 50%; top: calc(env(safe-area-inset-top) + 64px); transform: translateX(-50%); pointer-events: none; max-width: 80%; padding: 12px 18px; background: #45160f; border-radius: 10px; text-align: center; }
 #rotate { display: none; position: absolute; inset: 0; place-items: center; font-size: 28px; font-weight: 600; background: rgb(0 0 0 / 0.85); }
 #rotate p { max-width: 320px; text-align: center; }
 #rotate small { display: block; margin-top: 12px; font-size: 16px; font-weight: 400; color: var(--muted); }
 @media (orientation: portrait) and (pointer: coarse) {
   #rotate { display: grid; }
-  #hud, #v-hud { z-index: 1; }
+  #hud { z-index: 1; }
+  #transport, #format-panel { display: none; }
 }
 /* Відео лишається «видимим» для iOS, інакше кадри можуть не оновлюватись */
 #video { position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0.01; pointer-events: none; }

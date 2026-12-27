@@ -3,11 +3,12 @@ import {
   BufferAttribute, Color, GridHelper, Group, LinearFilter, Mesh, MeshBasicMaterial, PerspectiveCamera,
   PlaneGeometry, Quaternion, Scene, SRGBColorSpace, VideoTexture, WebGLRenderer,
 } from 'three';
-import { deviceQuaternion, eyeU, recenter, screenAspect, type Eye, type Layout } from './lib';
+import { deviceQuaternion, eyeRect, recenter, screenAspect, spherePoint, type Eye, type Format } from './lib';
 
 const IPD = 0.064;
 const DISTANCE = 3;
 const SCREEN_WIDTH = 3.6;
+const SPHERE_RADIUS = 50;
 const LAYER = { left: 1, right: 2 } as const;
 
 export class StereoView {
@@ -17,6 +18,7 @@ export class StereoView {
   longFrames = 0;
 
   private scene = new Scene();
+  private grid = new GridHelper(20, 20, 0x3a4350, 0x1c222a);
   private head = new Group();
   private eyes: Record<Eye, PerspectiveCamera>;
   private screens: Mesh<PlaneGeometry, MeshBasicMaterial>[] = [];
@@ -31,9 +33,8 @@ export class StereoView {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.autoClear = false;
     this.scene.background = new Color(0x07080a);
-    const grid = new GridHelper(20, 20, 0x3a4350, 0x1c222a);
-    grid.position.y = -1.6;
-    this.scene.add(grid, this.head);
+    this.grid.position.y = -1.6;
+    this.scene.add(this.grid, this.head);
 
     const makeEye = (eye: Eye) => {
       const camera = new PerspectiveCamera(85, 1, 0.05, 100);
@@ -44,7 +45,7 @@ export class StereoView {
     };
     this.eyes = { left: makeEye('left'), right: makeEye('right') };
 
-    addEventListener('resize', () => this.resize());
+    new ResizeObserver(() => this.resize()).observe(canvas);
     addEventListener('deviceorientation', (e) => {
       if (e.alpha === null || e.beta === null || e.gamma === null) return;
       this.gyroEvents++;
@@ -80,21 +81,34 @@ export class StereoView {
   }
 
   /** Викликати після loadedmetadata: розмір текстури залежить від відео. */
-  show(layout: Layout): void {
+  show(format: Format): void {
     this.clear();
     const { videoWidth, videoHeight } = this.video;
     this.texture = new VideoTexture(this.video);
     this.texture.colorSpace = SRGBColorSpace;
     this.texture.minFilter = LinearFilter;
     this.texture.magFilter = LinearFilter;
-    const height = SCREEN_WIDTH / screenAspect(layout, videoWidth, videoHeight);
+    const sphere = format.projection !== 'flat';
+    this.grid.visible = !sphere;
     for (const eye of ['left', 'right'] as const) {
-      const geometry = new PlaneGeometry(SCREEN_WIDTH, height);
+      const geometry = sphere
+        ? new PlaneGeometry(1, 1, 96, 64)
+        : new PlaneGeometry(SCREEN_WIDTH, SCREEN_WIDTH / screenAspect(format.stereo, videoWidth, videoHeight));
       const uv = geometry.getAttribute('uv') as BufferAttribute;
-      const { offset, scale } = eyeU(layout, eye);
-      for (let i = 0; i < uv.count; i++) uv.setX(i, offset + uv.getX(i) * scale);
+      const position = geometry.getAttribute('position') as BufferAttribute;
+      const rect = eyeRect(format, eye);
+      for (let i = 0; i < uv.count; i++) {
+        const u = uv.getX(i);
+        const v = uv.getY(i);
+        if (sphere) {
+          const [x, y, z] = spherePoint(u, v, format.projection);
+          position.setXYZ(i, x * SPHERE_RADIUS, y * SPHERE_RADIUS, z * SPHERE_RADIUS);
+        }
+        uv.setXY(i, rect.u + u * rect.su, rect.v + v * rect.sv);
+      }
       const mesh = new Mesh(geometry, new MeshBasicMaterial({ map: this.texture, toneMapped: false }));
-      mesh.position.z = -DISTANCE;
+      mesh.frustumCulled = false; // глядач усередині сфери, тож вона завжди в кадрі
+      if (!sphere) mesh.position.z = -DISTANCE;
       mesh.layers.set(LAYER[eye]);
       this.screens.push(mesh);
       this.scene.add(mesh);
