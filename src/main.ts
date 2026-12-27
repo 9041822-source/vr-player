@@ -24,9 +24,18 @@ const extension = (name: string) => name.slice(name.lastIndexOf('.')).toLowerCas
 
 // ---------- Звіт ----------
 
-const journal: string[] = [];
+// Звіт зберігається в телефоні, щоб не зник, якщо закрити додаток.
+const JOURNAL_KEY = 'vr-stage0-journal';
+let journal: string[] = [];
+try {
+  journal = JSON.parse(localStorage.getItem(JOURNAL_KEY) ?? '[]') as string[];
+} catch { /* сховище недоступне: звіт житиме до закриття */ }
+function saveJournal(): void {
+  try { localStorage.setItem(JOURNAL_KEY, JSON.stringify(journal)); } catch { /* те саме */ }
+}
 function log(line: string): void {
   journal.push(line);
+  saveJournal();
   renderReport();
 }
 addEventListener('error', (e) => log(`ПОМИЛКА: ${e.message}`));
@@ -77,6 +86,12 @@ function reportText(): string {
 function renderReport(): void {
   $('report').textContent = reportText();
 }
+
+$('clear').addEventListener('click', () => {
+  journal = [];
+  saveJournal();
+  renderReport();
+});
 
 $('copy').addEventListener('click', async () => {
   try {
@@ -224,12 +239,22 @@ function enterViewer(): boolean {
   requestGyro();
   view.center();
   view.start();
+  session = { t: performance.now(), frames: view.frames, gyro: view.gyroEvents };
   void keepAwake();
   return true;
 }
 
+let session = { t: 0, frames: 0, gyro: 0 };
+
 function exitViewer(): void {
   testRun++;
+  if (testing) log('Автотест ПЕРЕРВАНО до завершення.');
+  if (view) {
+    const s = (performance.now() - session.t) / 1000;
+    log(`Перегляд ${s.toFixed(0)} с: рендер ${((view.frames - session.frames) / s).toFixed(1)} к/с, `
+      + `гіроскоп ${((view.gyroEvents - session.gyro) / s).toFixed(1)} Гц. ${screenInfo()}`);
+  }
+  video.loop = false;
   testing = false;
   view?.stop();
   view?.clear();
@@ -298,9 +323,12 @@ $('autotest').addEventListener('click', () => {
   if (enterViewer()) void runAutotest(list);
 });
 
+const isPortrait = () => matchMedia('(orientation: portrait) and (pointer: coarse)').matches;
+
 async function runAutotest(list: Item[]): Promise<void> {
   testing = true;
   const run = ++testRun;
+  video.loop = true; // короткі ролики не закінчуються посеред вимірювання
   log(`Автотест: ${list.length} відео. ${screenInfo()}`);
   for (const item of list) {
     const t = performance.now();
@@ -308,6 +336,15 @@ async function runAutotest(list: Item[]): Promise<void> {
     if (run !== testRun) return;
     if (!ok) continue;
     const started = performance.now() - t;
+    if (isPortrait()) {
+      log('Автотест чекає, доки телефон повернуть горизонтально.');
+      while (isPortrait()) {
+        await sleep(300);
+        if (run !== testRun) return;
+      }
+      await sleep(1000);
+      if (run !== testRun) return;
+    }
     await sleep(1000); // розгін не враховуємо
     const shown = player.presentedFrames;
     const media = video.currentTime;
@@ -331,6 +368,7 @@ async function runAutotest(list: Item[]): Promise<void> {
     if (run !== testRun) return;
     log(line);
   }
+  testing = false;
   log('Автотест завершено.');
   exitViewer();
 }
