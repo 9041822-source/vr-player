@@ -3,6 +3,7 @@ import {
   type Format, type Projection, type Stereo,
 } from './lib';
 import { Player, withTimeout } from './player';
+import { clearStorage, inspectStorage, type SiteStorage } from './storage';
 import { StereoView } from './view';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -48,6 +49,9 @@ let deviceInfo: string[] = [];
 const standalone = matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
 $('install').hidden = standalone || !matchMedia('(pointer: coarse)').matches;
 
+const storageLine = (s: SiteStorage) => `Сховище сайту: IndexedDB ${s.databases}, OPFS ${s.opfs}, Cache Storage ${s.caches}, `
+  + `зайнято ${s.bytes === null ? 'невідомо' : formatSize(s.bytes)}`;
+
 async function collectDeviceInfo(): Promise<void> {
   const lines = [
     `Браузер: ${navigator.userAgent}`,
@@ -76,6 +80,7 @@ async function collectDeviceInfo(): Promise<void> {
       lines.push(`HEVC ${name}: ${errorText(e)}`);
     }
   }
+  lines.push(storageLine(await inspectStorage()));
   deviceInfo = lines;
   renderReport();
 }
@@ -175,8 +180,8 @@ function bindPicker(id: string, how: string): void {
     current = items.find((i) => i.kind === 'video') ?? null;
 
     const verdict = copyVerdict(total, waited) === 'not-copied'
-      ? 'повного копіювання не було: USB не встиг би передати стільки даних'
-      : 'за часом не видно, чи було копіювання; потрібна перевірка без флешки (крок 3)';
+      ? 'надто швидко для USB: файли, ймовірно, вже лежали на телефоні'
+      : 'Safari міг скопіювати ці файли в пам\'ять телефона';
     $('pick-result').textContent =
       `Файлів: ${all.length}, медіа: ${items.length}, разом ${formatSize(total)}. Від натискання до списку ${waited.toFixed(1)} с. ${verdict}.`;
     log(`${how}: файлів ${all.length}, медіа ${items.length}, ${formatSize(total)}, вибір ${waited.toFixed(1)} с, `
@@ -186,6 +191,28 @@ function bindPicker(id: string, how: string): void {
 }
 bindPicker('pick-folder', 'Папка');
 bindPicker('pick-files', 'Окремі файли');
+
+/** Відпускає все, чим володіє сторінка. Тимчасові копії Safari сторінка видалити не може. */
+$('clear-videos').addEventListener('click', async () => {
+  const total = items.reduce((sum, i) => sum + i.file.size, 0);
+  player.close();
+  view?.clear();
+  items = [];
+  current = null;
+  for (const id of ['pick-folder', 'pick-files']) $<HTMLInputElement>(id).value = '';
+  $('pick-result').textContent = 'Ще нічого не вибрано.';
+  renderFiles();
+  let result: string;
+  try {
+    await clearStorage();
+    result = storageLine(await inspectStorage());
+  } catch (e) {
+    result = `Сховище сайту очистити не вдалося: ${errorText(e)}`;
+  }
+  $('clear-result').textContent = `Плеєр відпустив вибрані файли${total ? ` (${formatSize(total)})` : ''}. ${result}. `
+    + 'Тимчасові копії Safari сторінка видалити не може: закрий цю вкладку кнопкою «×», потім подивись Сховище iPhone.';
+  log(`Очищення: відпущено ${formatSize(total)}. ${result}`);
+});
 
 function renderFiles(): void {
   $('files').replaceChildren(...items.map((item) => {

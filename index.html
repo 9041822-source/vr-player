@@ -29,11 +29,14 @@
       <section>
         <h2>1. Файли з флешки</h2>
         <div class="row">
-          <label class="button">Вибрати папку<input id="pick-folder" type="file" webkitdirectory multiple /></label>
-          <label class="button secondary">Вибрати файли<input id="pick-files" type="file" multiple /></label>
+          <label class="button">Вибрати файли<input id="pick-files" type="file" multiple /></label>
+          <label class="button secondary">Вибрати папку<input id="pick-folder" type="file" webkitdirectory multiple /></label>
         </div>
+        <p class="note"><strong>Safari сам копіює все вибране в пам'ять iPhone.</strong> Папка копіюється цілком, а кожен новий вибір додає ще одну копію. Вибирай одне-два відео й перевір, чи вистачає вільного місця.</p>
         <p id="pick-result" class="note">Ще нічого не вибрано.</p>
         <ul id="files"></ul>
+        <div class="row"><button id="clear-videos" class="secondary">Очистити збережені відео</button></div>
+        <p id="clear-result" class="note" role="status"></p>
       </section>
 
       <section>
@@ -47,7 +50,7 @@
 
       <section>
         <h2>3. Чи копіює iOS файли</h2>
-        <p class="note">Вибери у списку великий файл. Натисни першу кнопку, від'єднай флешку, натисни другу.</p>
+        <p class="note">Вибери у списку великий файл. Натисни першу кнопку, від'єднай флешку, натисни другу. Якщо без флешки файл читається, грає копія з телефона.</p>
         <div class="row">
           <button id="read-plugged" class="secondary">Прочитати з флешкою</button>
           <button id="read-unplugged" class="secondary">Прочитати без флешки</button>
